@@ -1106,6 +1106,20 @@ export const filesApi = {
     return apiFetch(`/files/${attachmentId}/download-url`);
   },
 
+  /**
+   * Download an attachment. The presigned R2 URL carries
+   * `Content-Disposition: attachment` with the real filename, so navigating the
+   * current tab to it saves the file without leaving the page.
+   *
+   * Don't fetch() it (R2 has no CORS policy) and don't click a synthetic
+   * `<a download>`: that click runs after awaiting the API, outside the user's
+   * gesture, and Safari silently drops it. A top-level navigation isn't gated.
+   */
+  async download(attachmentId: string): Promise<void> {
+    const { download_url } = await filesApi.downloadUrl(attachmentId);
+    window.location.assign(download_url);
+  },
+
   listAll(): Promise<AdminFile[]> {
     return apiFetch<AdminFile[]>("/files/all");
   },

@@ -60,19 +60,6 @@ function formatSessionWhen(dateStr: string, timeStr: string): string {
     " · " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-async function downloadAttachment(attachmentId: string, filename: string): Promise<void> {
-  // The presigned URL sets Content-Disposition: attachment, so a plain top-level
-  // navigation downloads the file with its real name. Avoid a cross-origin fetch()
-  // to R2, which the browser blocks unless the bucket has a CORS policy.
-  const { download_url } = await filesApi.downloadUrl(attachmentId);
-  const a = document.createElement("a");
-  a.href = download_url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-}
-
 export default function AdminFilesPage() {
   const [tab, setTab] = useState<Tab>("all");
   const [allFiles, setAllFiles] = useState<AdminFile[]>([]);
@@ -140,7 +127,7 @@ export default function AdminFilesPage() {
   const handleDownload = async (attachmentId: string, filename: string) => {
     setDownloading(attachmentId);
     try {
-      await downloadAttachment(attachmentId, filename);
+      await filesApi.download(attachmentId);
     } catch (err: unknown) {
       toast({
         title: "Error",
