@@ -20,8 +20,13 @@ RUN apt-get update \
     && apt-get purge -y curl gnupg && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml .
-RUN pip install -e .
+# Install exact, hash-checked versions from requirements.lock so a rebuild never
+# silently picks up a new major release (sentry-sdk 3.0 took prod down this way).
+# The project itself is installed without deps so pyproject ranges can't override
+# the lock. Regenerate the lock with `make lock` when upgrading on purpose.
+COPY pyproject.toml requirements.lock ./
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock \
+    && pip install --no-cache-dir --no-deps -e .
 
 COPY . .
 
