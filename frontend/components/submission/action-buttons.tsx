@@ -69,6 +69,10 @@ export function ActionButtons({
     }
   };
 
+  // Admins acting on someone else's submission get a confirmation prompt first.
+  const confirmOnBehalf = (what: string) =>
+    isOwner || confirm(`${what} on behalf of ${submission.presenting_author.full_name}?`);
+
   const buttons: React.ReactNode[] = [];
 
   // Submitter actions
@@ -128,7 +132,10 @@ export function ActionButtons({
           key="confirm"
           size="sm"
           loading={loading === "confirm"}
-          onClick={() => handle("confirmed", () => submissions.confirm(submission.id))}
+          onClick={() => {
+            if (!confirmOnBehalf("Confirm participation")) return;
+            handle("confirmed", () => submissions.confirm(submission.id));
+          }}
         >
           <CheckCircle className="h-4 w-4" />
           Confirm Participation
@@ -138,7 +145,10 @@ export function ActionButtons({
           variant="destructive"
           size="sm"
           loading={loading === "withdraw"}
-          onClick={() => handle("withdrawn", () => submissions.withdraw(submission.id))}
+          onClick={() => {
+            if (!confirmOnBehalf("Withdraw this abstract (frees its session slot)")) return;
+            handle("withdrawn", () => submissions.withdraw(submission.id));
+          }}
         >
           <XCircle className="h-4 w-4" />
           Withdraw

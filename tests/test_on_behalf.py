@@ -124,3 +124,39 @@ async def test_chair_cannot_submit_on_behalf(
     await _attach_document(db, data["id"], admin)
     resp = await client.post(f"/api/v1/submissions/{data['id']}/submit", headers=auth_header(program_chair))
     assert resp.status_code == 403
+
+
+async def _notified_on_behalf(client: AsyncClient, admin: User, author: User) -> str:
+    data = await _create_on_behalf(client, admin, author)
+    resp = await client.post(
+        f"/api/v1/admin/submissions/{data['id']}/status",
+        json={"status": "notified", "reason": "test"},
+        headers=auth_header(admin),
+    )
+    assert resp.status_code == 200
+    return data["id"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action,status", [("confirm", "confirmed"), ("withdraw", "withdrawn")])
+async def test_admin_confirms_or_withdraws_on_behalf(
+    client: AsyncClient, admin: User, submitter: User, db: AsyncSession, action: str, status: str
+) -> None:
+    sub_id = await _notified_on_behalf(client, admin, submitter)
+    resp = await client.post(f"/api/v1/submissions/{sub_id}/{action}", headers=auth_header(admin))
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == status
+
+    logs = await _audit(db, "transition_on_behalf", sub_id)
+    assert len(logs) == 1
+    assert logs[0].detail == {"from": "notified", "to": status, "presenting_author_id": str(submitter.id)}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["confirm", "withdraw"])
+async def test_chair_cannot_confirm_or_withdraw_on_behalf(
+    client: AsyncClient, admin: User, program_chair: User, submitter: User, action: str
+) -> None:
+    sub_id = await _notified_on_behalf(client, admin, submitter)
+    resp = await client.post(f"/api/v1/submissions/{sub_id}/{action}", headers=auth_header(program_chair))
+    assert resp.status_code == 403

@@ -103,12 +103,14 @@ def validate(
         return TransitionAccepted(new_status=to_status)
 
     if from_status == S.NOTIFIED and to_status == S.CONFIRMED:
-        if actor_role != UserRole.SUBMITTER:
+        # Admins may act on the presenter's behalf (audit-logged by the caller).
+        if actor_role not in (UserRole.SUBMITTER, UserRole.ADMIN):
             return TransitionRejected(RejectionKind.FORBIDDEN, "Only submitters can confirm")
         return TransitionAccepted(new_status=to_status)
 
     if from_status == S.NOTIFIED and to_status == S.WITHDRAWN:
-        if actor_role != UserRole.SUBMITTER:
+        # Admins may act on the presenter's behalf (audit-logged by the caller).
+        if actor_role not in (UserRole.SUBMITTER, UserRole.ADMIN):
             return TransitionRejected(RejectionKind.FORBIDDEN, "Only submitters can withdraw")
         return TransitionAccepted(new_status=to_status, release_slot=True)
 

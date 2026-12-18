@@ -88,8 +88,15 @@ def test_submitter_can_withdraw_and_releases_slot():
     assert result.emails == []
 
 
+def test_admin_can_confirm_and_withdraw_on_behalf():
+    assert isinstance(validate(S.NOTIFIED, S.CONFIRMED, UserRole.ADMIN, conf(), NOW), TransitionAccepted)
+    result = validate(S.NOTIFIED, S.WITHDRAWN, UserRole.ADMIN, conf(), NOW)
+    assert isinstance(result, TransitionAccepted)
+    assert result.release_slot is True
+
+
 def test_non_submitter_cannot_confirm():
-    result = validate(S.NOTIFIED, S.CONFIRMED, UserRole.ADMIN, conf(), NOW)
+    result = validate(S.NOTIFIED, S.CONFIRMED, UserRole.PROGRAM_CHAIR, conf(), NOW)
     assert isinstance(result, TransitionRejected)
     assert result.kind == RejectionKind.FORBIDDEN
 
