@@ -56,10 +56,16 @@ def test_submitter_blocked_after_deadline():
 
 
 def test_non_submitter_cannot_submit():
-    for role in (UserRole.REVIEWER, UserRole.PROGRAM_CHAIR, UserRole.ADMIN):
+    for role in (UserRole.REVIEWER, UserRole.PROGRAM_CHAIR):
         result = validate(S.DRAFT, S.SUBMITTED, role, conf(), NOW)
         assert isinstance(result, TransitionRejected)
         assert result.kind == RejectionKind.FORBIDDEN
+
+
+def test_admin_can_submit_on_behalf_even_after_deadline():
+    result = validate(S.DRAFT, S.SUBMITTED, UserRole.ADMIN, conf(submission_deadline=PAST), NOW)
+    assert isinstance(result, TransitionAccepted)
+    assert result.emails[0].template == EmailTemplate.SUBMISSION_CONFIRMATION
 
 
 def test_no_deadline_means_open():

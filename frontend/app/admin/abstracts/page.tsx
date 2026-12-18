@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { SortableHead } from "@/components/ui/sortable-head";
 import { useSort } from "@/lib/use-sort";
 import { toast } from "@/hooks/use-toast";
-import { Search, ChevronRight } from "lucide-react";
+import { Search, ChevronRight, Plus } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -81,11 +81,21 @@ export default function AdminAbstractsPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Submissions</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          {allSubmissions.length} total submission{allSubmissions.length !== 1 ? "s" : ""}
-        </p>
+      <div className="mb-6 flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Submissions</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            {allSubmissions.length} total submission{allSubmissions.length !== 1 ? "s" : ""}
+          </p>
+        </div>
+        {user?.role === "admin" && (
+          <Button size="sm" asChild>
+            <Link href="/admin/abstracts/new">
+              <Plus className="h-4 w-4" />
+              New on behalf of user
+            </Link>
+          </Button>
+        )}
       </div>
 
       {/* Status tabs */}

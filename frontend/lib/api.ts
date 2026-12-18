@@ -131,6 +131,8 @@ export interface SubmissionCreate {
   keywords: string[];
   track?: string;
   submission_type_preference?: string;
+  /** Admin-only: create the submission on behalf of this user. */
+  presenting_author_id?: string;
 }
 
 export interface Review {

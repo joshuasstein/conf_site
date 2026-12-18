@@ -67,9 +67,15 @@ def validate(
         )
 
     if from_status == S.DRAFT and to_status == S.SUBMITTED:
-        if actor_role != UserRole.SUBMITTER:
+        # Admins may submit on a presenter's behalf, including after the deadline;
+        # the caller audit-logs it.
+        if actor_role not in (UserRole.SUBMITTER, UserRole.ADMIN):
             return TransitionRejected(RejectionKind.FORBIDDEN, "Only submitters can submit")
-        if conf.submission_deadline and now > conf.submission_deadline:
+        if (
+            actor_role != UserRole.ADMIN
+            and conf.submission_deadline
+            and now > conf.submission_deadline
+        ):
             return TransitionRejected(RejectionKind.INVALID, "Submission deadline has passed")
         return TransitionAccepted(
             new_status=to_status,

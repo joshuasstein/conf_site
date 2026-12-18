@@ -94,7 +94,17 @@ export function ActionButtons({
           key="submit"
           size="sm"
           loading={loading === "submit"}
-          onClick={() => handle("submitted", () => submissions.submit(submission.id))}
+          onClick={() => {
+            if (
+              !isOwner &&
+              !confirm(
+                `Submit this abstract for review on behalf of ${submission.presenting_author.full_name}? ` +
+                  "They will receive the submission confirmation email.",
+              )
+            )
+              return;
+            handle("submitted", () => submissions.submit(submission.id));
+          }}
         >
           <Send className="h-4 w-4" />
           Submit for Review

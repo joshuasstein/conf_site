@@ -65,9 +65,21 @@ async def get_submission_for_actor(submission_id: uuid.UUID, actor: User, db: As
     raise PermissionDenied("Not authorized to view this submission")
 
 
-async def create_submission(payload: SubmissionCreate, author: User, db: AsyncSession) -> Submission:
-    if author.role not in (UserRole.SUBMITTER, UserRole.ADMIN):
+async def create_submission(payload: SubmissionCreate, actor: User, db: AsyncSession) -> Submission:
+    """Create a draft. Admins may pass ``presenting_author_id`` to create it on
+    another user's behalf (audit-logged); everyone else creates their own."""
+    if actor.role not in (UserRole.SUBMITTER, UserRole.ADMIN):
         raise PermissionDenied("Only submitters can create submissions")
+
+    author = actor
+    on_behalf = payload.presenting_author_id is not None and payload.presenting_author_id != actor.id
+    if on_behalf:
+        if actor.role != UserRole.ADMIN:
+            raise PermissionDenied("Only admins can create submissions on behalf of another user")
+        author = await db.get(User, payload.presenting_author_id)
+        if not author:
+            raise NotFound("Presenting author not found")
+
     sub = Submission(
         title=payload.title,
         abstract_text=payload.abstract_text,
@@ -79,6 +91,15 @@ async def create_submission(payload: SubmissionCreate, author: User, db: AsyncSe
         status=SubmissionStatus.DRAFT,
     )
     db.add(sub)
+    if on_behalf:
+        await db.flush()  # assign sub.id for the audit entry
+        db.add(AuditLog(
+            actor_id=actor.id,
+            action="submission_created_on_behalf",
+            target_type="submission",
+            target_id=sub.id,
+            detail={"presenting_author_id": str(author.id), "title": sub.title},
+        ))
     await db.commit()
     return await get_submission(sub.id, db)
 
@@ -90,12 +111,21 @@ async def update_submission(
     _assert_owner_or_admin(sub, actor)
     if sub.status != SubmissionStatus.DRAFT and actor.role != UserRole.ADMIN:
         raise InvalidOperation("Only draft submissions can be edited")
-    for field, value in payload.model_dump(exclude_none=True).items():
+    changes = payload.model_dump(exclude_none=True)
+    for field, value in changes.items():
         if field == "co_authors":
             setattr(sub, field, [a if isinstance(a, dict) else a.model_dump() for a in value])
         else:
             setattr(sub, field, value)
     sub.updated_at = datetime.now(timezone.utc)
+    if sub.presenting_author_id != actor.id and changes:
+        db.add(AuditLog(
+            actor_id=actor.id,
+            action="submission_edited_on_behalf",
+            target_type="submission",
+            target_id=submission_id,
+            detail={"presenting_author_id": str(sub.presenting_author_id), "fields": sorted(changes)},
+        ))
     await db.commit()
     return await get_submission(submission_id, db)
 
@@ -194,6 +224,15 @@ async def edit_presenter(
     return await get_submission(submission_id, db)
 
 
+# Statuses the presenter normally moves a submission into themselves.
+_PRESENTER_TARGETS = {
+    SubmissionStatus.SUBMITTED,
+    SubmissionStatus.CONFIRMED,
+    SubmissionStatus.WITHDRAWN,
+    SubmissionStatus.FILES_SUBMITTED,
+}
+
+
 async def transition_submission(
     submission_id: uuid.UUID,
     target_status: str,
@@ -231,6 +270,21 @@ async def transition_submission(
         if isinstance(result, abstract_state_machine.TransitionRejected):
             exc_class = PermissionDenied if result.kind == RejectionKind.FORBIDDEN else InvalidOperation
             raise exc_class(result.reason)
+
+        if target_status in _PRESENTER_TARGETS and actor.id != sub.presenting_author_id:
+            # Only admins get here (the state machine forbids other roles on
+            # presenter edges); record that they acted for the presenter.
+            db.add(AuditLog(
+                actor_id=actor.id,
+                action="transition_on_behalf",
+                target_type="submission",
+                target_id=submission_id,
+                detail={
+                    "from": sub.status,
+                    "to": target_status,
+                    "presenting_author_id": str(sub.presenting_author_id),
+                },
+            ))
 
         for email_spec in result.emails:
             db.add(EmailJob(

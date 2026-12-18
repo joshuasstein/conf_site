@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { admin, submissions, type Submission, type SubmissionCreate } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { AbstractForm } from "@/components/submission/abstract-form";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
@@ -12,6 +13,7 @@ import { ArrowLeft } from "lucide-react";
 export default function AdminEditAbstractPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const { user } = useAuth();
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [tracks, setTracks] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,6 +73,13 @@ export default function AdminEditAbstractPage() {
         <h1 className="text-2xl font-bold text-slate-900">Edit Abstract</h1>
         <p className="text-sm text-slate-500 mt-1">{submission.title}</p>
       </div>
+      {user && submission.presenting_author_id !== user.id && (
+        <div className="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          You are editing on behalf of{" "}
+          <strong>{submission.presenting_author.full_name}</strong> ({submission.presenting_author.email}).
+          Changes are recorded in the audit log.
+        </div>
+      )}
       <AbstractForm
         defaultValues={{
           title: submission.title,

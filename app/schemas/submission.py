@@ -37,6 +37,9 @@ class SubmissionCreate(BaseModel):
     keywords: list[str] = []
     track: str | None = None
     submission_type_preference: str = "either"
+    # Admin-only: create the submission on behalf of this user (they become the
+    # presenting author). Omitted → the caller is the presenting author.
+    presenting_author_id: uuid.UUID | None = None
 
     _abstract_words = field_validator("abstract_text")(_check_abstract_words)
 
